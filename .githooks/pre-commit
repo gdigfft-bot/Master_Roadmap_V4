@@ -1,0 +1,27 @@
+#!/bin/sh
+# Master Roadmap V2.0 - Automated Pre-Commit Secret Scanning Hook
+# Enforces ADR-P0-SEC-001 (Fail-Closed) via gitleaks without hardcoded local paths.
+
+set -eu
+
+GITLEAKS_CMD=""
+
+if [ -n "${GITLEAKS_BIN:-}" ]; then
+    if command -v cygpath >/dev/null 2>&1; then
+        GITLEAKS_CMD="$(cygpath -u "$GITLEAKS_BIN")"
+    else
+        GITLEAKS_CMD="$GITLEAKS_BIN"
+    fi
+    if [ ! -f "$GITLEAKS_CMD" ]; then
+        echo "[pre-commit][FAIL-CLOSED] GITLEAKS_BIN is set but target binary was not found." >&2
+        exit 1
+    fi
+elif command -v gitleaks >/dev/null 2>&1; then
+    GITLEAKS_CMD="$(command -v gitleaks)"
+else
+    echo "[pre-commit][FAIL-CLOSED] gitleaks not found. Set GITLEAKS_BIN or add gitleaks to PATH." >&2
+    exit 1
+fi
+
+echo "[pre-commit] Running gitleaks staged secret scan..."
+"$GITLEAKS_CMD" protect --staged --redact

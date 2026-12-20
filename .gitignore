@@ -1,0 +1,124 @@
+# Operating-system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editor and local workspace files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Environment files and local configuration
+.env
+.env.*
+!.env.example
+!.env.template
+*.local
+secrets/
+private/
+credentials/
+.aws/
+
+# Private keys and certificate bundles
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python local environments and caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Node and package-manager artifacts
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Public web build and generated documentation
+**/Archive/
+web/node_modules/
+web/dist/
+web/src/content/docs/
+
+# Public web build and generated documentation
+**/Archive/
+web/node_modules/
+web/dist/
+web/src/content/docs/
+
+# Build, test, report, and temporary output
+dist/
+build/
+out/
+coverage/
+artifacts/
+tmp/
+temp/
+*.tmp
+*.temp
+*.log
+
+# Local security tools and Windows executables
+gitleaks.exe
+*.exe
+
+# Lab VM images, virtual disks, and snapshots (ACT-P0-008 / RSK-P0-003)
+*.iso
+*.img
+*.vmdk
+*.ova
+*.ovf
+*.vdi
+*.qcow2
+*.vhdx
+*.vhd
+*.vmem
+*.vmsn
+*.nvram
+*.vbox-prev
+
+# Network packet captures and forensic images (ACT-P0-008 / RSK-P0-003)
+*.pcap
+*.pcapng
+*.cap
+*.dmp
+*.raw
+*.e01
+*.E01
+*.aff4
+*.evtx
+
+# Local AI model weights and binary tensors (ACT-P0-008 / RSK-P0-003)
+*.gguf
+*.ggml
+*.safetensors
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.bin
+
+# Large archives and repository backup bundles (ACT-P0-008 / RSK-P0-003)
+*.zip
+*.7z
+*.tar
+*.tar.gz
+*.tgz
+*.tar.xz
+*.tar.bz2
+*.rar
+*.gz
+*.xz
+*.bz2
+*.zst
+*.bundle
