@@ -84,7 +84,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const items = [
     { to: '/', label: 'Command Dashboard', icon: LayoutDashboard },
     { to: '/tracker', label: 'Task Tracker', icon: TableProperties },
-    { to: '/decisions', label: 'Governance Registry', icon: Archive },
+    { to: '/governance', label: 'Governance Registry', icon: Archive },
     { to: '/docs', label: 'Documentation', icon: FileText },
   ]
   return (
@@ -120,7 +120,7 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
     const docs = docEntries.map((d) => ({ title: d.title, type: 'Doc', meta: d.slug, path: `/docs/${encodeURIComponent(d.slug)}` }))
     const phases = roadmap.phases.map((p) => ({ title: p.title, type: 'Phase', meta: p.id, path: '/' }))
     const gates = roadmap.gates.map((g) => ({ title: g.title, type: 'Gate', meta: g.status, path: '/' }))
-    const decisions = roadmap.decisions.map((d) => ({ title: d.title, type: d.category, meta: d.id, path: '/decisions' }))
+    const decisions = roadmap.decisions.map((d) => ({ title: d.title, type: d.category, meta: d.id, path: '/governance' }))
     const tasks = roadmap.tasks.map((t) => ({ title: t.title, type: 'Task', meta: t.id, path: '/tracker' }))
     return [...docs, ...phases, ...gates, ...decisions, ...tasks]
   }, [])
@@ -189,6 +189,10 @@ function AppShell() {
   const [paletteOpen, setPaletteOpen] = useState(false)
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSidebarOpen(false)
+        setPaletteOpen(false)
+      }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault(); setPaletteOpen(true)
       }
@@ -207,6 +211,7 @@ function AppShell() {
               <Route path="/" element={<Dashboard/>}/>
               <Route path="/tracker" element={<Tracker/>}/>
               <Route path="/decisions" element={<Decisions/>}/>
+              <Route path="/governance" element={<Decisions/>}/>
               <Route path="/docs" element={<Docs/>}/>
               <Route path="/docs/:slug" element={<Docs/>}/>
               <Route path="*" element={<Dashboard/>}/>
@@ -389,6 +394,16 @@ function Decisions() {
         <label><span>Status</span><select value={status} onChange={(e) => setStatus(e.target.value)}><option>All</option>{statusOptions.map((v) => <option key={v}>{v}</option>)}</select></label>
       </Card>
       <Card className="registry-card">
+        <div className="mobile-registry-cards">
+          {filtered.map((decision) => (
+            <button className="mobile-registry-card" key={decision.id} onClick={() => setSelected(decision)}>
+              <div><code>{decision.id}</code><StatusBadge status={decision.status}/></div>
+              <strong>{decision.title}</strong>
+              <span><b>Phase</b> {decision.phase}</span>
+              <time>{decision.date}</time>
+            </button>
+          ))}
+        </div>
         <div className="registry-table">
           <div className="registry-head"><span>ID</span><span>Title</span><span>Phase</span><span>Status</span><span>Date</span></div>
           {filtered.map((decision) => (
@@ -484,25 +499,25 @@ function buildTree(entries: typeof docEntries): TreeNode[] {
   return root
 }
 
-function DocTree({ nodes, depth = 0, activeSlug, collapsed, setCollapsed }: {
-  nodes: TreeNode[]; depth?: number; activeSlug: string; collapsed: Set<string>; setCollapsed: (next: Set<string>) => void
+function DocTree({ nodes, depth = 0, activeSlug, expanded, toggleExpanded, onNavigate }: {
+  nodes: TreeNode[]; depth?: number; activeSlug: string; expanded: Set<string>; toggleExpanded: (path: string) => void; onNavigate?: () => void
 }) {
   return (
     <div className="doc-tree">
       {nodes.map((node) => {
         const isFolder = node.children.length > 0
-        const isCollapsed = collapsed.has(node.path)
+        const isExpanded = expanded.has(node.path)
         return (
           <div key={node.path}>
             {isFolder ? (
               <>
-                <button className="tree-folder" style={{ paddingLeft: 10 + depth * 10 }} onClick={() => {
-                  const next = new Set(collapsed); next.has(node.path) ? next.delete(node.path) : next.add(node.path); setCollapsed(next)
-                }}>{isCollapsed ? <ChevronRight size={14}/> : <ChevronDown size={14}/>}<Folder size={14}/><span>{node.name}</span></button>
-                {!isCollapsed && <DocTree nodes={node.children} depth={depth + 1} activeSlug={activeSlug} collapsed={collapsed} setCollapsed={setCollapsed}/>}
+                <button className="tree-folder" style={{ paddingLeft: 10 + depth * 10 }} onClick={() => toggleExpanded(node.path)}>
+                  {isExpanded ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}<Folder size={14}/><span>{node.name}</span>
+                </button>
+                {isExpanded && <DocTree nodes={node.children} depth={depth + 1} activeSlug={activeSlug} expanded={expanded} toggleExpanded={toggleExpanded} onNavigate={onNavigate}/>}
               </>
             ) : (
-              <NavLink to={`/docs/${encodeURIComponent(node.doc?.slug || node.path)}`} className={`tree-file ${activeSlug === node.doc?.slug ? 'active' : ''}`} style={{ paddingLeft: 26 + depth * 10 }}>
+              <NavLink to={`/docs/${encodeURIComponent(node.doc?.slug || node.path)}`} onClick={onNavigate} className={`tree-file ${activeSlug === node.doc?.slug ? 'active' : ''}`} style={{ paddingLeft: 26 + depth * 10 }}>
                 <FileText size={14}/><span>{node.doc?.title || node.name}</span>
               </NavLink>
             )}
@@ -516,10 +531,54 @@ function DocTree({ nodes, depth = 0, activeSlug, collapsed, setCollapsed }: {
 function Docs() {
   const params = useParams()
   const navigate = useNavigate()
-  const [collapsed, setCollapsed] = useState(new Set<string>())
+  const [expandedFolders, setExpandedFolders] = useState(new Set<string>())
+  const [searchCollapsedFolders, setSearchCollapsedFolders] = useState(new Set<string>())
   const [navOpen, setNavOpen] = useState(false)
+  const [docSearch, setDocSearch] = useState('')
   const [toc, setToc] = useState<Array<{ id: string; level: number; text: string }>>([])
-  const tree = useMemo(() => buildTree(docEntries), [])
+  const filteredDocEntries = useMemo(() => {
+    const query = docSearch.trim().toLowerCase()
+    return query ? docEntries.filter((doc) => `${doc.title} ${doc.slug}`.toLowerCase().includes(query)) : docEntries
+  }, [docSearch])
+  const tree = useMemo(() => buildTree(filteredDocEntries), [filteredDocEntries])
+  const searchExpandedFolders = useMemo(() => {
+    const folders = new Set<string>()
+    if (!docSearch.trim()) return folders
+    for (const doc of filteredDocEntries) {
+      const parts = doc.slug.split('/')
+      let current = ''
+      for (const part of parts.slice(0, -1)) {
+        current = current ? `${current}/${part}` : part
+        folders.add(current)
+      }
+    }
+    return folders
+  }, [docSearch, filteredDocEntries])
+  const effectiveExpandedFolders = useMemo(() => {
+    const effective = new Set(expandedFolders)
+    if (docSearch.trim()) {
+      searchExpandedFolders.forEach((folder) => effective.add(folder))
+      searchCollapsedFolders.forEach((folder) => effective.delete(folder))
+    }
+    return effective
+  }, [expandedFolders, searchExpandedFolders, searchCollapsedFolders, docSearch])
+  const toggleExpandedFolder = (folder: string) => {
+    if (effectiveExpandedFolders.has(folder)) {
+      setExpandedFolders((current) => {
+        const next = new Set(current)
+        next.delete(folder)
+        return next
+      })
+      if (docSearch.trim()) setSearchCollapsedFolders((current) => new Set(current).add(folder))
+    } else {
+      setExpandedFolders((current) => new Set(current).add(folder))
+      if (docSearch.trim()) setSearchCollapsedFolders((current) => {
+        const next = new Set(current)
+        next.delete(folder)
+        return next
+      })
+    }
+  }
   const requested = params.slug ? decodeURIComponent(params.slug) : null
   const selected = docEntries.find((doc) => doc.slug === requested) || docEntries.find((doc) => doc.slug.toLowerCase().endsWith('/readme'))
     || docEntries.find((doc) => doc.slug === 'README') || docEntries[0]
@@ -549,15 +608,25 @@ function Docs() {
 
   return (
     <div className="docs-layout">
+      {navOpen && <button className="docs-drawer-backdrop" aria-label="Close documents" onClick={() => setNavOpen(false)} />}
       <aside className={`docs-nav ${navOpen ? 'docs-nav-open' : ''}`}>
         <div className="docs-nav-heading"><strong>Documentation</strong><button className="icon-button" onClick={() => setNavOpen(false)}><PanelLeftClose size={16}/></button></div>
-        <div className="docs-nav-search"><Search size={14}/><span>{docEntries.length} indexed files</span></div>
-        <DocTree nodes={tree} activeSlug={selected?.slug || ''} collapsed={collapsed} setCollapsed={setCollapsed}/>
+        <div className="docs-nav-search"><Search size={14}/><input value={docSearch} onChange={(event) => { setDocSearch(event.target.value); setSearchCollapsedFolders(new Set()) }} placeholder="Search documents"/><span>{filteredDocEntries.length}</span></div>
+        <DocTree nodes={tree} activeSlug={selected?.slug || ''} expanded={effectiveExpandedFolders} toggleExpanded={toggleExpandedFolder} onNavigate={() => setNavOpen(false)}/>
       </aside>
+      <div className="docs-mobile-bar">
+        <button onClick={() => setNavOpen(true)}><Menu size={17}/> Documents</button>
+        <span title={selected?.title}>{selected?.title || 'Documentation'}</span>
+      </div>
       <article className="markdown-reader">
-        <button className="mobile-doc-nav" onClick={() => setNavOpen(true)}><Menu size={16}/> Browse docs</button>
         {selected ? (
           <>
+            <details className="mobile-toc">
+              <summary>On this page <ChevronDown size={16}/></summary>
+              <div>
+                {toc.map((item) => <a key={item.id} href={`#${item.id}`} className={item.level === 3 ? 'toc-h3' : ''}>{item.text}</a>)}
+              </div>
+            </details>
             <div className="doc-header">
               <p className="eyebrow">{selected.category}{selected.phase ? ` / ${selected.phase}` : ''}</p>
               <h1>{selected.title}</h1>
